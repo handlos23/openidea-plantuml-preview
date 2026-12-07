@@ -1,0 +1,42 @@
+id = "handlos23.plantuml-preview"
+name = "PlantUML Preview"
+version = "0.1.0"
+description = """PlantUML Preview renders PlantUML diagrams inside OpenIDEA. Write source text, press Render, and read the SVG diagram beside it without leaving the IDE.
+
+- Edit PlantUML source in a dedicated tool window
+- Render sequence, class, use case, activity, component, state and other PlantUML diagrams
+- Keep the source text locally between IDE restarts
+- Copy the rendered SVG markup or the shareable PlantUML server link
+- Clear, English and Chinese interface in one window
+- Send diagram source only to the PlantUML rendering service declared in the manifest"""
+authors = ["handlos23"]
+license = "MIT"
+change-notes = """0.1.0 — Initial release: source editing, SVG rendering through the declared PlantUML service, local source persistence, SVG/link copy actions, and English/Chinese interface."""
+categories = ["tools"]
+icon = "icon.svg"
+engines.openidea = "^1.4"
+wasm = "dist/plugin.wasm"
+activation = ["on-view:plantuml-preview", "on-command:*"]
+
+[capabilities]
+required = ["storage", "net:www.plantuml.com"]
+
+[[contributes.views]]
+id = "plantuml-preview"
+title = "PlantUML Preview"
+icon = "icon.svg"
+location = "right"
+
+[[contributes.commands]]
+id = "open"
+title = "PlantUML Preview: Open"
+category = "PlantUML Preview"
+
+[[contributes.commands]]
+id = "render"
+title = "PlantUML Preview: Render Diagram"
+category = "PlantUML Preview"
+
+[[contributes.menus]]
+menu = "tools"
+command = "open"

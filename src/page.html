@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  :root[data-theme="light"] { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: transparent; }
+  body {
+    color: var(--openidea-fg, #ddd);
+    font: 12px/1.5 var(--openidea-font-ui, system-ui, sans-serif);
+    padding: 8px;
+  }
+  button {
+    border: 1px solid var(--openidea-border, #555);
+    border-radius: 5px;
+    background: var(--openidea-bg-input, #333);
+    color: var(--openidea-fg-strong, #fff);
+    padding: 5px 10px;
+    cursor: pointer;
+  }
+  button:hover { background: var(--openidea-bg-hover, #444); }
+  button:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--openidea-focus-ring, #4b8bff);
+    outline-offset: 1px;
+  }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .bar .spacer { flex: 1; }
+  textarea {
+    width: 100%;
+    min-height: 150px;
+    resize: vertical;
+    padding: 8px;
+    border: 1px solid var(--openidea-border, #555);
+    border-radius: 6px;
+    background: var(--openidea-bg-input, #333);
+    color: var(--openidea-fg-strong, #fff);
+    font: 12px/1.5 var(--openidea-font-mono, ui-monospace, monospace);
+    tab-size: 2;
+  }
+  .preview {
+    margin-top: 8px;
+    min-height: 120px;
+    border: 1px solid var(--openidea-border, #555);
+    border-radius: 6px;
+    background: var(--openidea-bg, #222);
+    overflow: auto;
+    padding: 8px;
+  }
+  .preview svg { display: block; max-width: 100%; height: auto; }
+  .status { font-size: 11px; color: var(--openidea-fg-muted, #aaa); }
+  .status[data-error="true"] { color: var(--openidea-error-fg, #ff8080); }
+  label { font-size: 11px; color: var(--openidea-fg-muted, #aaa); }
+  select {
+    border: 1px solid var(--openidea-border, #555);
+    border-radius: 5px;
+    background: var(--openidea-bg-input, #333);
+    color: var(--openidea-fg-strong, #fff);
+    padding: 3px 6px;
+  }
+  .hint { margin: 6px 0 0; font-size: 11px; color: var(--openidea-fg-muted, #aaa); }
+  code { font-family: var(--openidea-font-mono, ui-monospace, monospace); }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="render" title="Ctrl+Enter">Render / 渲染</button>
+  <button id="save">Save / 保存</button>
+  <button id="copySvg">Copy SVG</button>
+  <button id="copyLink">Copy link</button>
+  <span class="spacer"></span>
+  <label for="language">Language</label>
+  <select id="language">
+    <option value="en">English</option>
+    <option value="zh">中文</option>
+  </select>
+</div>
+<textarea id="source" spellcheck="false" aria-label="PlantUML source"></textarea>
+<div class="preview" id="preview" aria-label="Diagram preview"></div>
+<div class="status" id="status" role="status"></div>
+<p class="hint" id="hint"></p>
+<script>
+(function () {
+  "use strict";
+
+  const byId = (id) => document.getElementById(id);
+  const source = byId("source");
+  const preview = byId("preview");
+  const status = byId("status");
+  const language = byId("language");
+  const hint = byId("hint");
+
+  const STRINGS = {
+    en: {
+      ready: "Ready. Write PlantUML source and press Render.",
+      rendering: "Rendering…",
+      saved: "Source saved locally.",
+      rendered: "Diagram rendered.",
+      missingBridge: "OpenIDEA plugin bridge is unavailable.",
+      noSvg: "Render a diagram first / no SVG to copy",
+      copied: "Copied to clipboard.",
+      hint: "Source is sent only to www.plantuml.com for rendering. No project files or editor content are read.",
+      sample: "@startuml\nAlice -> Bob: Hello\n@enduml"
+    },
+    zh: {
+      ready: "就绪。编写 PlantUML 源码后点击渲染。",
+      rendering: "正在渲染…",
+      saved: "源码已保存到本机。",
+      rendered: "图表已渲染。",
+      missingBridge: "OpenIDEA 插件桥不可用。",
+      noSvg: "请先渲染图表 / 没有可复制的 SVG",
+      copied: "已复制到剪贴板。",
+      hint: "源码仅发送到 www.plantuml.com 进行渲染，不读取项目文件或编辑器内容。",
+      sample: "@startuml\nAlice -> Bob: 你好\n@enduml"
+    }
+  };
+
+  let currentSvg = "";
+  let currentLink = "";
+  let lang = "en";
+
+  function t(key) { return STRINGS[lang][key] || key; }
+
+  function setStatus(text, isError) {
+    status.textContent = text;
+    if (isError) status.setAttribute("data-error", "true");
+    else status.removeAttribute("data-error");
+  }
+
+  function send(op, extra) {
+    if (!window.openidea || typeof window.openidea.postMessage !== "function") {
+      setStatus(t("missingBridge"), true);
+      return false;
+    }
+    const message = Object.assign({ op: op }, extra || {});
+    window.openidea.postMessage(JSON.stringify(message));
+    return true;
+  }
+
+  function applyLanguage() {
+    lang = language.value;
+    hint.textContent = t("hint");
+    if (!source.value) source.value = t("sample");
+  }
+
+  function renderDiagram() {
+    if (!source.value.trim()) {
+      setStatus(t("ready"), true);
+      return;
+    }
+    setStatus(t("rendering"), false);
+    send("render", { source: source.value });
+  }
+
+  function showSvg(svg) {
+    currentSvg = svg || "";
+    preview.innerHTML = "";
+    if (!currentSvg) return;
+    // Render in an isolated iframe so remote SVG scripts/styles cannot touch
+    // the plugin page. SVG is still visible and copyable as raw markup.
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "");
+    frame.setAttribute("title", "PlantUML diagram");
+    frame.style.cssText = "width:100%;min-height:120px;border:0;background:transparent;";
+    preview.appendChild(frame);
+    const doc = frame.contentDocument;
+    if (doc) {
+      doc.open();
+      doc.write("<!doctype html><html><head><meta charset='utf-8'><style>html,body{margin:0;background:#fff}svg{display:block;max-width:100%;height:auto}</style></head><body>" + currentSvg + "</body></html>");
+      doc.close();
+    }
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus(t("copied"), false);
+    } catch (error) {
+      setStatus(String(error && error.message ? error.message : error), true);
+    }
+  }
+
+  function handleMessage(raw) {
+    let message;
+    try { message = JSON.parse(raw); } catch (_) { return; }
+    if (message.op === "state") {
+      source.value = typeof message.source === "string" ? message.source : t("sample");
+      if (message.svg) showSvg(message.svg);
+      if (message.shareUrl) currentLink = message.shareUrl;
+      setStatus(t("ready"), false);
+    } else if (message.op === "saved") {
+      setStatus(t("saved"), false);
+    } else if (message.op === "rendered") {
+      currentLink = message.shareUrl || "";
+      showSvg(message.svg);
+      setStatus(t("rendered"), false);
+    } else if (message.op === "error") {
+      setStatus(message.error || "Error", true);
+    }
+  }
+
+  byId("render").addEventListener("click", renderDiagram);
+  byId("save").addEventListener("click", function () { send("save", { source: source.value }); });
+  byId("copySvg").addEventListener("click", function () {
+    if (!currentSvg) { setStatus(t("noSvg"), true); return; }
+    copyText(currentSvg);
+  });
+  byId("copyLink").addEventListener("click", function () {
+    if (!currentLink) { setStatus(t("noSvg"), true); return; }
+    copyText(currentLink);
+  });
+  language.addEventListener("change", applyLanguage);
+  source.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      renderDiagram();
+    }
+  });
+
+  applyLanguage();
+  setStatus(t("ready"), false);
+
+  if (window.openidea && typeof window.openidea.onMessage === "function") {
+    window.openidea.onMessage(handleMessage);
+    send("init", {});
+  } else {
+    setStatus(t("missingBridge"), true);
+  }
+})();
+</script>
+</body>
+</html>
