@@ -50,7 +50,7 @@
     overflow: auto;
     padding: 8px;
   }
-  .preview svg { display: block; max-width: 100%; height: auto; }
+  .preview img, .preview svg { display: block; max-width: 100%; height: auto; }
   .status { font-size: 11px; color: var(--openidea-fg-muted, #aaa); }
   .status[data-error="true"] { color: var(--openidea-error-fg, #ff8080); }
   label { font-size: 11px; color: var(--openidea-fg-muted, #aaa); }
@@ -99,6 +99,8 @@
       rendering: "Rendering…",
       saved: "Source saved locally.",
       rendered: "Diagram rendered.",
+      emptySvg: "The rendering service returned an empty diagram.",
+      badSvg: "The rendering service returned an image that could not be displayed.",
       missingBridge: "OpenIDEA plugin bridge is unavailable.",
       noSvg: "Render a diagram first / no SVG to copy",
       copied: "Copied to clipboard.",
@@ -110,6 +112,8 @@
       rendering: "正在渲染…",
       saved: "源码已保存到本机。",
       rendered: "图表已渲染。",
+      emptySvg: "渲染服务返回了空图表。",
+      badSvg: "渲染服务返回的图片无法显示。",
       missingBridge: "OpenIDEA 插件桥不可用。",
       noSvg: "请先渲染图表 / 没有可复制的 SVG",
       copied: "已复制到剪贴板。",
@@ -121,6 +125,7 @@
   let currentSvg = "";
   let currentLink = "";
   let lang = "en";
+  let renderSeq = 0;
 
   function t(key) { return STRINGS[lang][key] || key; }
 
@@ -156,22 +161,36 @@
   }
 
   function showSvg(svg) {
+    const seq = ++renderSeq;
     currentSvg = svg || "";
     preview.innerHTML = "";
-    if (!currentSvg) return;
-    // Render in an isolated iframe so remote SVG scripts/styles cannot touch
-    // the plugin page. SVG is still visible and copyable as raw markup.
-    const frame = document.createElement("iframe");
-    frame.setAttribute("sandbox", "");
-    frame.setAttribute("title", "PlantUML diagram");
-    frame.style.cssText = "width:100%;min-height:120px;border:0;background:transparent;";
-    preview.appendChild(frame);
-    const doc = frame.contentDocument;
-    if (doc) {
-      doc.open();
-      doc.write("<!doctype html><html><head><meta charset='utf-8'><style>html,body{margin:0;background:#fff}svg{display:block;max-width:100%;height:auto}</style></head><body>" + currentSvg + "</body></html>");
-      doc.close();
+    if (!currentSvg) {
+      setStatus(t("emptySvg"), true);
+      return;
     }
+
+    // Display the SVG as an <img> with a data: URL. Browsers load SVG in an
+    // image in "secure static mode": scripts, external references and pointer
+    // events are disabled, so remote markup stays isolated without an iframe.
+    // A sandbox="" iframe is an opaque origin, so contentDocument is null and
+    // doc.write() never runs — the previous implementation rendered nothing.
+    const img = document.createElement("img");
+    img.setAttribute("alt", "PlantUML diagram");
+    img.style.cssText = "max-width:100%;height:auto;display:block;";
+    img.onload = function () {
+      if (seq !== renderSeq) return;
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        setStatus(t("rendered"), false);
+      } else {
+        setStatus(t("badSvg"), true);
+      }
+    };
+    img.onerror = function () {
+      if (seq !== renderSeq) return;
+      setStatus(t("badSvg"), true);
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(currentSvg);
+    preview.appendChild(img);
   }
 
   async function copyText(text) {
@@ -188,15 +207,14 @@
     try { message = JSON.parse(raw); } catch (_) { return; }
     if (message.op === "state") {
       source.value = typeof message.source === "string" ? message.source : t("sample");
-      if (message.svg) showSvg(message.svg);
       if (message.shareUrl) currentLink = message.shareUrl;
-      setStatus(t("ready"), false);
+      if (message.svg) showSvg(message.svg);
+      else setStatus(t("ready"), false);
     } else if (message.op === "saved") {
       setStatus(t("saved"), false);
     } else if (message.op === "rendered") {
       currentLink = message.shareUrl || "";
       showSvg(message.svg);
-      setStatus(t("rendered"), false);
     } else if (message.op === "error") {
       setStatus(message.error || "Error", true);
     }

@@ -13,9 +13,15 @@ This guide is for the maintainer. It covers a signed GitHub Release and the Open
    cargo check
    cargo clippy --all-targets
    cargo test
+   python tests/browser_preview_smoke.py
    openidea-plugin check .
    openidea-plugin build
    ```
+
+   `browser_preview_smoke.py` opens the real `src/page.html` in headless Chrome
+   with a minimal host bridge and asserts that a 100x40 SVG actually decodes
+   into the preview. The Rust `MockHost` tests cannot cover the HTML preview
+   path, so both are required.
 
 4. Test the staged plugin in OpenIDEA:
    - Open a trusted project.
