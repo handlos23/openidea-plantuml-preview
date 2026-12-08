@@ -1,17 +1,21 @@
 id = "handlos23.plantuml-preview"
 name = "PlantUML Preview"
-version = "0.1.1"
+version = "0.2.0"
 description = """PlantUML Preview renders PlantUML diagrams inside OpenIDEA. Write source text, press Render, and read the SVG diagram beside it without leaving the IDE.
 
 - Edit PlantUML source in a dedicated tool window
+- Insert one of 12 ready-made templates: sequence, class, use case, activity, component, state, ER, Gantt, mind map, timing, JSON and deployment
+- Import source from a PlantUML share link
 - Render sequence, class, use case, activity, component, state and other PlantUML diagrams
 - Keep the source text locally between IDE restarts
-- Copy the rendered SVG markup or the shareable PlantUML server link
+- Copy the PlantUML source, the rendered SVG markup, or the shareable PlantUML server link
+- Zoom the preview, browse a quick syntax reference, and optionally auto-render while typing
 - Clear, English and Chinese interface in one window
 - Send diagram source only to the PlantUML rendering service declared in the manifest"""
 authors = ["handlos23"]
 license = "MIT"
-change-notes = """0.1.1 — Copy SVG and Copy link now use the host clipboard API, fixing a permissions-policy error in restricted web views.
+change-notes = """0.2.0 — Added 12 diagram templates, share-link import, preview zoom, a quick syntax reference, optional auto-render, and a Copy source action.
+0.1.1 — Copy SVG and Copy link now use the host clipboard API, fixing a permissions-policy error in restricted web views.
 0.1.0 — Initial release: source editing, SVG rendering through the declared PlantUML service, local source persistence, SVG/link copy actions, and English/Chinese interface."""
 categories = ["tools"]
 icon = "icon.svg"

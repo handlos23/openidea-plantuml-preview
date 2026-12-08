@@ -9,7 +9,9 @@ element actually decodes at that size and that the status becomes success.
 It also simulates the restricted permissions policy that blocks the Clipboard
 API: ``navigator.clipboard.writeText`` is replaced with a throwing stub, and
 the test asserts both copy buttons route through the bridge ``copy`` operation
-instead of touching the blocked Web API.
+instead of touching the blocked Web API. Two more scenarios cover the v0.2.0
+page features (templates, link import, Copy source, zoom) and the debounced
+auto-render toggle.
 
 Usage:
     python tests/browser_preview_smoke.py
@@ -141,6 +143,91 @@ COPY_DRIVER_TEMPLATE = """<script>
 </script>"""
 
 
+# Exercises the v0.2.0 UI additions in the real page: template insertion,
+# link-import round trip, Copy source via the bridge, and zoom/reset.
+FEATURES_DRIVER_TEMPLATE = """<script>
+(function () {
+  function finish(r) {
+    var out = document.createElement('div');
+    out.id = 'features-test-result';
+    out.textContent = JSON.stringify(r);
+    document.body.appendChild(out);
+  }
+  function sentOps() {
+    return window.openidea._sent.map(function (raw) { try { return JSON.parse(raw); } catch (e) { return {}; } });
+  }
+  try {
+    var src = document.getElementById('source');
+    document.getElementById('templates').value = 'sequence';
+    document.getElementById('insertTemplate').click();
+    var templateOk = src.value.indexOf('@startuml') === 0 && src.value.indexOf('User -> API') > 0;
+
+    document.getElementById('importUrl').value = 'https://www.plantuml.com/plantuml/uml/~h414243';
+    window.openidea._sent.length = 0;
+    document.getElementById('importLink').click();
+    var importOps = sentOps().filter(function (m) { return m.op === 'import' && m.url.indexOf('~h414243') > 0; });
+
+    var importedSource = '@startuml\\nImported -> OK\\n@enduml';
+    window.openidea._handler(JSON.stringify({ op: 'imported', source: importedSource }));
+    var importedOk = src.value === importedSource;
+
+    window.openidea._sent.length = 0;
+    document.getElementById('copySource').click();
+    var sourceCopied = sentOps().some(function (m) { return m.op === 'copy' && m.text === importedSource; });
+
+    window.openidea._handler(JSON.stringify({ op: 'rendered', svg: __SVG__, shareUrl: 'https://example.test/x' }));
+    document.getElementById('zoomIn').click();
+    var img = document.querySelector('#preview img');
+    var zoomOk = !!img && img.style.width === '125%' && document.getElementById('zoomLabel').textContent === '125%';
+    document.getElementById('zoomReset').click();
+    var resetOk = document.getElementById('zoomLabel').textContent === '100%' && img.style.width === '';
+
+    finish({
+      ok: templateOk && importOps.length === 1 && importedOk && sourceCopied && zoomOk && resetOk,
+      templateInserted: templateOk,
+      importOpCount: importOps.length,
+      sourceRestored: importedOk,
+      sourceCopied: sourceCopied,
+      zoomApplied: zoomOk,
+      zoomReset: resetOk
+    });
+  } catch (e) {
+    finish({ ok: false, reason: 'exception', message: String(e) });
+  }
+})();
+</script>"""
+
+# Auto-render is opt-in and debounced at 800 ms; advance virtual time past it.
+AUTO_DRIVER_TEMPLATE = """<script>
+(function () {
+  function finish(r) {
+    var out = document.createElement('div');
+    out.id = 'auto-test-result';
+    out.textContent = JSON.stringify(r);
+    document.body.appendChild(out);
+  }
+  try {
+    var src = document.getElementById('source');
+    document.getElementById('autoRender').checked = true;
+    src.value = '@startuml\\nA -> B: auto\\n@enduml';
+    window.openidea._sent.length = 0;
+    src.dispatchEvent(new Event('input', { bubbles: true }));
+    setTimeout(function () {
+      var renderOps = window.openidea._sent.map(function (raw) {
+        try { return JSON.parse(raw); } catch (e) { return {}; }
+      }).filter(function (m) { return m.op === 'render'; });
+      finish({
+        ok: renderOps.length === 1 && renderOps[0].source === src.value,
+        renderOpCount: renderOps.length
+      });
+    }, 1100);
+  } catch (e) {
+    finish({ ok: false, reason: 'exception', message: String(e) });
+  }
+})();
+</script>"""
+
+
 def find_chrome() -> str | None:
     candidates = [
         os.environ.get("CHROME_PATH", ""),
@@ -194,6 +281,16 @@ SCENARIOS = [
         "copy-test-result",
         COPY_DRIVER_TEMPLATE,
         "copy buttons use the host bridge, not the blocked Clipboard API",
+    ),
+    (
+        "features-test-result",
+        FEATURES_DRIVER_TEMPLATE,
+        "templates, share-link import, Copy source and zoom work in the real page",
+    ),
+    (
+        "auto-test-result",
+        AUTO_DRIVER_TEMPLATE,
+        "auto-render fires once after the 800ms debounce",
     ),
 ]
 

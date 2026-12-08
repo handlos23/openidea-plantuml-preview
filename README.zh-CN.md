@@ -7,9 +7,14 @@ PlantUML Preview 在 [OpenIDEA](https://openidea.sh/) 内渲染 PlantUML 图。�
 ## 功能亮点
 
 - **专用编辑区**：在右侧工具窗口编辑 PlantUML 源码。
+- **模板库**：一键插入时序图、类图、用例图、活动图、组件图、状态图、ER 图、甘特图、思维导图、时序波形、JSON、部署图等 12 种示例。
+- **链接导入**：粘贴 PlantUML `~h` 分享链接即可还原源码；解码完全在本地完成，不需要额外权限。
 - **SVG 渲染**：支持时序图、类图、用例图、活动图、组件图、状态图等多种 PlantUML 图。
+- **预览缩放**：支持 25%–400% 缩放，一键复位。
+- **语法速查**：折叠面板列出常用 PlantUML 语法。
+- **自动渲染**：可选，停止输入 800 毫秒后自动渲染（默认关闭）。
 - **本地保存**：源码保存在 OpenIDEA 本地插件存储中，重启 IDE 后仍可恢复。
-- **复制功能**：复制渲染后的 SVG 标记，或复制可分享的 PlantUML 服务链接。
+- **复制功能**：复制 PlantUML 源码、渲染后的 SVG 标记，或可分享的 PlantUML 服务链接。
 - **中英界面**：在一个窗口内切换英文和中文。
 - **键盘快捷键**：`Ctrl+Enter`（macOS 为 `Cmd+Enter`）渲染当前源码。
 
@@ -24,7 +29,7 @@ PlantUML Preview 在 [OpenIDEA](https://openidea.sh/) 内渲染 PlantUML 图。�
 
 ### 从安装包安装（本地测试）
 
-1. 构建或获取 `handlos23.plantuml-preview-0.1.1.oiplugin`。
+1. 构建或获取 `handlos23.plantuml-preview-0.2.0.oiplugin`。
 2. 打开 **Settings › Plugins**。
 3. 点击齿轮菜单，选择 **Install Plugin from Package File…**。
 4. 选择安装包并审核权限。
@@ -51,7 +56,10 @@ openidea-plugin link /path/to/openidea-plantuml-preview
    ```
 
 3. 点击 **Render**（或按 `Ctrl+Enter` / `Cmd+Enter`），图表会显示在编辑区下方。
-4. 点击 **Save** 将源码保存到本机，或使用 **Copy SVG** / **Copy link** 分享。
+4. 不熟悉语法时，在 **Template** 中选择一种图表并点击 **Insert**。
+5. 在导入框粘贴 PlantUML `~h` 分享链接，点击 **Import link** 即可还原源码。
+6. 用缩放按钮查看细节，展开 **Quick syntax** 查看常用语法，通过 **Copy source** / **Copy SVG** / **Copy link** 分享。
+7. 点击 **Save** 将源码保存到本机；需要边写边看时可勾选 **Auto-render**。
 
 ## 权限与数据处理
 

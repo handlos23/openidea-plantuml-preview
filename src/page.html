@@ -22,7 +22,7 @@
     cursor: pointer;
   }
   button:hover { background: var(--openidea-bg-hover, #444); }
-  button:focus-visible, textarea:focus-visible {
+  button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible {
     outline: 2px solid var(--openidea-focus-ring, #4b8bff);
     outline-offset: 1px;
   }
@@ -41,8 +41,21 @@
     font: 12px/1.5 var(--openidea-font-mono, ui-monospace, monospace);
     tab-size: 2;
   }
+  input[type="url"] {
+    flex: 1;
+    min-width: 180px;
+    padding: 5px 8px;
+    border: 1px solid var(--openidea-border, #555);
+    border-radius: 5px;
+    background: var(--openidea-bg-input, #333);
+    color: var(--openidea-fg-strong, #fff);
+    font: 12px/1.5 var(--openidea-font-mono, ui-monospace, monospace);
+  }
+  .zoom-bar { margin: 8px 0 0; }
+  .zoom-bar button { padding: 2px 8px; }
+  #zoomLabel { min-width: 38px; text-align: right; }
   .preview {
-    margin-top: 8px;
+    margin-top: 4px;
     min-height: 120px;
     border: 1px solid var(--openidea-border, #555);
     border-radius: 6px;
@@ -51,7 +64,7 @@
     padding: 8px;
   }
   .preview img, .preview svg { display: block; max-width: 100%; height: auto; }
-  .status { font-size: 11px; color: var(--openidea-fg-muted, #aaa); }
+  .status { font-size: 11px; color: var(--openidea-fg-muted, #aaa); margin-top: 6px; }
   .status[data-error="true"] { color: var(--openidea-error-fg, #ff8080); }
   label { font-size: 11px; color: var(--openidea-fg-muted, #aaa); }
   select {
@@ -61,14 +74,26 @@
     color: var(--openidea-fg-strong, #fff);
     padding: 3px 6px;
   }
+  details { margin-top: 8px; font-size: 11px; color: var(--openidea-fg-muted, #aaa); }
+  details summary { cursor: pointer; }
+  details pre {
+    margin: 6px 0 0;
+    padding: 8px;
+    border: 1px solid var(--openidea-border, #555);
+    border-radius: 6px;
+    background: var(--openidea-bg-input, #333);
+    color: var(--openidea-fg, #ddd);
+    font: 11px/1.6 var(--openidea-font-mono, ui-monospace, monospace);
+    white-space: pre-wrap;
+  }
   .hint { margin: 6px 0 0; font-size: 11px; color: var(--openidea-fg-muted, #aaa); }
-  code { font-family: var(--openidea-font-mono, ui-monospace, monospace); }
 </style>
 </head>
 <body>
 <div class="bar">
   <button id="render" title="Ctrl+Enter">Render / 渲染</button>
   <button id="save">Save / 保存</button>
+  <button id="copySource" title="Copy the PlantUML source">Copy source</button>
   <button id="copySvg">Copy SVG</button>
   <button id="copyLink">Copy link</button>
   <span class="spacer"></span>
@@ -78,9 +103,55 @@
     <option value="zh">中文</option>
   </select>
 </div>
+<div class="bar">
+  <label for="templates">Template / 模板</label>
+  <select id="templates">
+    <option value="">Choose…</option>
+    <option value="sequence">Sequence / 时序图</option>
+    <option value="class">Class / 类图</option>
+    <option value="usecase">Use case / 用例图</option>
+    <option value="activity">Activity / 活动图</option>
+    <option value="component">Component / 组件图</option>
+    <option value="state">State / 状态图</option>
+    <option value="er">Entity relationship / ER 图</option>
+    <option value="gantt">Gantt / 甘特图</option>
+    <option value="mindmap">Mind map / 思维导图</option>
+    <option value="timing">Timing / 时序波形</option>
+    <option value="json">JSON data</option>
+    <option value="deployment">Deployment / 部署图</option>
+  </select>
+  <button id="insertTemplate">Insert / 插入</button>
+  <span class="spacer"></span>
+  <label for="autoRender">Auto-render / 自动渲染</label>
+  <input type="checkbox" id="autoRender" title="Render 800ms after you stop typing">
+</div>
+<div class="bar">
+  <input id="importUrl" type="url" spellcheck="false" placeholder="https://www.plantuml.com/plantuml/uml/~h..." aria-label="PlantUML share link">
+  <button id="importLink">Import link / 导入链接</button>
+</div>
 <textarea id="source" spellcheck="false" aria-label="PlantUML source"></textarea>
+<div class="bar zoom-bar">
+  <label>Zoom / 缩放</label>
+  <button id="zoomOut" title="Zoom out">−</button>
+  <button id="zoomReset" title="Reset zoom">Reset</button>
+  <button id="zoomIn" title="Zoom in">+</button>
+  <span id="zoomLabel">100%</span>
+</div>
 <div class="preview" id="preview" aria-label="Diagram preview"></div>
 <div class="status" id="status" role="status"></div>
+<details id="cheatsheet">
+  <summary>Quick syntax / 常用语法</summary>
+  <pre>participant API as "Payment API"
+Alice -&gt; Bob: message
+Bob --&gt; Alice: reply
+note right of Bob: comment
+== Phase 1 ==
+if (ok?) then (yes) ... else (no) ...
+class User { +id: Long  +name: String }
+User "1" --* Order : places
+actor Admin
+start / stop for activity diagrams</pre>
+</details>
 <p class="hint" id="hint"></p>
 <script>
 (function () {
@@ -92,6 +163,10 @@
   const status = byId("status");
   const language = byId("language");
   const hint = byId("hint");
+  const templates = byId("templates");
+  const importUrl = byId("importUrl");
+  const autoRender = byId("autoRender");
+  const zoomLabel = byId("zoomLabel");
 
   const STRINGS = {
     en: {
@@ -99,6 +174,11 @@
       rendering: "Rendering…",
       saved: "Source saved locally.",
       rendered: "Diagram rendered.",
+      inserted: "Template inserted. Press Render to preview it.",
+      imported: "Source imported from link. Press Render to preview it.",
+      noTemplate: "Choose a template first.",
+      noLink: "Paste a PlantUML share link first.",
+      noSource: "Nothing to copy / no source yet",
       emptySvg: "The rendering service returned an empty diagram.",
       badSvg: "The rendering service returned an image that could not be displayed.",
       missingBridge: "OpenIDEA plugin bridge is unavailable.",
@@ -112,6 +192,11 @@
       rendering: "正在渲染…",
       saved: "源码已保存到本机。",
       rendered: "图表已渲染。",
+      inserted: "模板已插入，点击渲染即可预览。",
+      imported: "已从链接导入源码，点击渲染即可预览。",
+      noTemplate: "请先选择一个模板。",
+      noLink: "请先粘贴 PlantUML 分享链接。",
+      noSource: "没有可复制的内容 / 源码为空",
       emptySvg: "渲染服务返回了空图表。",
       badSvg: "渲染服务返回的图片无法显示。",
       missingBridge: "OpenIDEA 插件桥不可用。",
@@ -122,10 +207,27 @@
     }
   };
 
+  const TEMPLATES = {
+    sequence: "@startuml\nactor User\nparticipant API\nparticipant DB\nUser -> API: request\nAPI -> DB: query\nDB --> API: result\nAPI --> User: response\n@enduml",
+    class: "@startuml\nclass User {\n  +id: Long\n  +name: String\n  +login(): boolean\n}\nclass Order {\n  +id: Long\n  +amount: double\n}\nUser \"1\" --> \"*\" Order : places\n@enduml",
+    usecase: "@startuml\nactor User\nrectangle System {\n  usecase \"Log in\" as Login\n  usecase \"Place order\" as Order\n}\nUser --> Login\nUser --> Order\nOrder ..> Login : include\n@enduml",
+    activity: "@startuml\nstart\n:Receive request;\nif (valid?) then (yes)\n  :Process;\nelse (no)\n  :Reject;\nendif\nstop\n@enduml",
+    component: "@startuml\ncomponent \"Web UI\" as UI\ncomponent \"REST API\" as API\ncomponent \"Database\" as DB\ninterface \"HTTP\" as HTTP\nUI --> HTTP\nHTTP --> API\nAPI --> DB\n@enduml",
+    state: "@startuml\n[*] --> Draft\nDraft --> Submitted : submit\nSubmitted --> Approved : approve\nApproved --> [*]\nSubmitted --> Rejected : reject\nRejected --> Draft : revise\n@enduml",
+    er: "@startuml erDiagram\nENTITY \"USER\" as U {\n  * id : BIGINT\n  name : VARCHAR\n}\nENTITY \"ORDER\" as O {\n  * id : BIGINT\n  user_id : BIGINT\n}\nU ||--o{ O : places\n@enduml",
+    gantt: "@startgantt\n[Wireframes] requires 7 days\n[API] requires 10 days\n[Integration test] requires 5 days\n@endgantt",
+    mindmap: "@startmindmap\n* Project\n** Backend\n*** API\n*** Database\n** Frontend\n*** Web\n*** Mobile\n@endmindmap",
+    timing: "@startuml\nrobust \"Web Browser\" as WB\n@0\nWB is Idle\n@100\nWB is Waiting\n@200\nWB is Idle\n@enduml",
+    json: "@startuml\njson Data {\n  \"id\": 1,\n  \"name\": \"demo\",\n  \"active\": true,\n  \"tags\": [\"a\", \"b\"]\n}\n@enduml",
+    deployment: "@startuml\nnode \"Browser\" as Browser\nnode \"Web Server\" as Web\nnode \"App Server\" as App\ndatabase \"DB\" as DB\nBrowser --> Web : HTTPS\nWeb --> App\nApp --> DB\n@enduml"
+  };
+
   let currentSvg = "";
   let currentLink = "";
   let lang = "en";
   let renderSeq = 0;
+  let zoom = 1;
+  let autoTimer = null;
 
   function t(key) { return STRINGS[lang][key] || key; }
 
@@ -160,6 +262,34 @@
     send("render", { source: source.value });
   }
 
+  function scheduleAutoRender() {
+    if (!autoRender.checked) return;
+    if (autoTimer) clearTimeout(autoTimer);
+    autoTimer = setTimeout(function () {
+      autoTimer = null;
+      if (autoRender.checked && source.value.trim()) renderDiagram();
+    }, 800);
+  }
+
+  function applyZoom() {
+    const percent = Math.round(zoom * 100);
+    zoomLabel.textContent = percent + "%";
+    const img = preview.querySelector("img");
+    if (!img) return;
+    if (zoom === 1) {
+      img.style.width = "";
+      img.style.maxWidth = "100%";
+    } else {
+      img.style.width = percent + "%";
+      img.style.maxWidth = "none";
+    }
+  }
+
+  function setZoom(next) {
+    zoom = Math.min(4, Math.max(0.25, Math.round(next * 100) / 100));
+    applyZoom();
+  }
+
   function showSvg(svg) {
     const seq = ++renderSeq;
     currentSvg = svg || "";
@@ -191,6 +321,7 @@
     };
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(currentSvg);
     preview.appendChild(img);
+    applyZoom();
   }
 
   // The web view's permissions policy blocks navigator.clipboard, so copying
@@ -204,13 +335,20 @@
     try { message = JSON.parse(raw); } catch (_) { return; }
     if (message.op === "state") {
       source.value = typeof message.source === "string" ? message.source : t("sample");
-      if (message.shareUrl) currentLink = message.shareUrl;
+      currentLink = typeof message.shareUrl === "string" ? message.shareUrl : "";
       if (message.svg) showSvg(message.svg);
       else setStatus(t("ready"), false);
     } else if (message.op === "saved") {
       setStatus(t("saved"), false);
     } else if (message.op === "copied") {
       setStatus(t("copied"), false);
+    } else if (message.op === "imported") {
+      currentLink = "";
+      currentSvg = "";
+      renderSeq++;
+      preview.innerHTML = "";
+      source.value = typeof message.source === "string" ? message.source : "";
+      setStatus(t("imported"), false);
     } else if (message.op === "rendered") {
       currentLink = message.shareUrl || "";
       showSvg(message.svg);
@@ -221,6 +359,10 @@
 
   byId("render").addEventListener("click", renderDiagram);
   byId("save").addEventListener("click", function () { send("save", { source: source.value }); });
+  byId("copySource").addEventListener("click", function () {
+    if (!source.value) { setStatus(t("noSource"), true); return; }
+    copyText(source.value);
+  });
   byId("copySvg").addEventListener("click", function () {
     if (!currentSvg) { setStatus(t("noSvg"), true); return; }
     copyText(currentSvg);
@@ -229,7 +371,22 @@
     if (!currentLink) { setStatus(t("noSvg"), true); return; }
     copyText(currentLink);
   });
+  byId("insertTemplate").addEventListener("click", function () {
+    const key = templates.value;
+    if (!key || !TEMPLATES[key]) { setStatus(t("noTemplate"), true); return; }
+    source.value = TEMPLATES[key];
+    setStatus(t("inserted"), false);
+  });
+  byId("importLink").addEventListener("click", function () {
+    const url = importUrl.value.trim();
+    if (!url) { setStatus(t("noLink"), true); return; }
+    send("import", { url: url });
+  });
+  byId("zoomIn").addEventListener("click", function () { setZoom(zoom + 0.25); });
+  byId("zoomOut").addEventListener("click", function () { setZoom(zoom - 0.25); });
+  byId("zoomReset").addEventListener("click", function () { setZoom(1); });
   language.addEventListener("change", applyLanguage);
+  source.addEventListener("input", scheduleAutoRender);
   source.addEventListener("keydown", function (event) {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();

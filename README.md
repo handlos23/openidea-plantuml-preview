@@ -7,9 +7,14 @@ English is the primary documentation language; Simplified Chinese is available i
 ## Features
 
 - **Dedicated editor**: Edit PlantUML source in a right-side tool window.
+- **Template gallery**: Insert a ready-made example for sequence, class, use case, activity, component, state, ER, Gantt, mind map, timing, JSON or deployment diagrams.
+- **Share-link import**: Paste a PlantUML `~h` share link to load its source back into the editor. Decoding is local and needs no extra permission.
 - **SVG rendering**: Render sequence, class, use case, activity, component, state and other PlantUML diagram types.
+- **Preview zoom**: Zoom from 25% to 400% and reset with one click.
+- **Quick syntax reference**: A collapsible cheat sheet for the most common PlantUML statements.
+- **Optional auto-render**: Render automatically 800 ms after you stop typing (off by default).
 - **Local persistence**: Keep the source text in OpenIDEA's local plugin storage across IDE restarts.
-- **Copy actions**: Copy the rendered SVG markup or the shareable PlantUML service URL.
+- **Copy actions**: Copy the PlantUML source, the rendered SVG markup, or the shareable PlantUML service URL.
 - **Bilingual interface**: Switch between English and Chinese in one window.
 - **Keyboard shortcut**: `Ctrl+Enter` (or `Cmd+Enter`) renders the current source.
 
@@ -24,7 +29,7 @@ English is the primary documentation language; Simplified Chinese is available i
 
 ### From a local package for testing
 
-1. Build or obtain `handlos23.plantuml-preview-0.1.1.oiplugin`.
+1. Build or obtain `handlos23.plantuml-preview-0.2.0.oiplugin`.
 2. Open **Settings › Plugins**.
 3. Open the gear menu and choose **Install Plugin from Package File…**.
 4. Select the `.oiplugin` file and review the permissions.
@@ -51,7 +56,10 @@ After rebuilding, use **Reload from Disk** on the plugin's detail page in **Sett
    ```
 
 3. Click **Render** (or press `Ctrl+Enter` / `Cmd+Enter`). The SVG diagram appears below the editor.
-4. Click **Save** to keep the source locally, or use **Copy SVG** / **Copy link** to share it.
+4. Pick a **Template** and click **Insert** if you do not want to write syntax from scratch.
+5. Paste a PlantUML `~h` link into the import field and click **Import link** to reuse someone else's source.
+6. Use the zoom buttons for a closer look, the syntax reference for reminders, and **Copy source** / **Copy SVG** / **Copy link** to share.
+7. Click **Save** to keep the source locally. Enable **Auto-render** if you want the diagram to refresh while typing.
 
 ## Permissions and data use
 

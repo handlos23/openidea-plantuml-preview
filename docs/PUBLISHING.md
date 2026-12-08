@@ -28,11 +28,15 @@ This guide is for the maintainer. It covers a signed GitHub Release and the Open
    - Open **Tools › PlantUML Preview: Open** and confirm the sample renders.
    - Edit source, press Render, and verify the SVG updates.
    - Save source, reload the window, and confirm it is restored.
-   - Test **Copy SVG** and **Copy link**.
+   - Test **Copy source**, **Copy SVG** and **Copy link**.
+   - Insert each of the 12 templates and confirm Render produces a diagram.
+   - Paste a `~h` share link into **Import link** and confirm the source is restored.
+   - Zoom in, zoom out and reset; open the quick syntax reference.
+   - Enable **Auto-render**, type, and confirm the diagram refreshes after you stop typing.
    - Switch between English and Chinese.
    - Confirm an empty source shows an error and does not call the render service.
    - Confirm that a diagram with Chinese text renders correctly.
-   - Review the permission prompt: only `storage` and `net:www.plantuml.com` should appear.
+   - Review the permission prompt: only `storage`, `net:www.plantuml.com` and `clipboard` should appear.
 
 ## 2. Sign the package
 
@@ -45,9 +49,9 @@ openidea-plugin build
 openidea-plugin pack . \
   --key /secure/path/to/handlos23.key \
   --publisher handlos23 \
-  --out dist/handlos23.plantuml-preview-0.1.1.oiplugin
+  --out dist/handlos23.plantuml-preview-0.2.0.oiplugin
 
-openidea-plugin check dist/handlos23.plantuml-preview-0.1.1.oiplugin
+openidea-plugin check dist/handlos23.plantuml-preview-0.2.0.oiplugin
 ```
 
 Verify that the ZIP inventory contains `SIGNATURE.json`:
@@ -78,15 +82,15 @@ https://github.com/handlos23/openidea-plantuml-preview
 
 Create the repository and push the source (without `target/`, `dist/`, the `.openidea/` state directory, or private keys), then:
 
-1. Tag the release `v0.1.1`.
-2. Create a GitHub Release named `v0.1.1`.
-3. Attach `handlos23.plantuml-preview-0.1.1.oiplugin`.
+1. Tag the release `v0.2.0`.
+2. Create a GitHub Release named `v0.2.0`.
+3. Attach `handlos23.plantuml-preview-0.2.0.oiplugin`.
 4. Include the user-facing change notes and the IDE version used for testing.
 
 The resulting package URL will be:
 
 ```text
-https://github.com/handlos23/openidea-plantuml-preview/releases/download/v0.1.1/handlos23.plantuml-preview-0.1.1.oiplugin
+https://github.com/handlos23/openidea-plantuml-preview/releases/download/v0.2.0/handlos23.plantuml-preview-0.2.0.oiplugin
 ```
 
 ## 4. Add the community registry entry
@@ -97,8 +101,8 @@ In a fork of <https://github.com/l0ng-ai/openidea-plugins>, add `plugins/handlos
 repository = "https://github.com/handlos23/openidea-plantuml-preview"
 
 [[versions]]
-version = "0.1.1"
-package = "https://github.com/handlos23/openidea-plantuml-preview/releases/download/v0.1.1/handlos23.plantuml-preview-0.1.1.oiplugin"
+version = "0.2.0"
+package = "https://github.com/handlos23/openidea-plantuml-preview/releases/download/v0.2.0/handlos23.plantuml-preview-0.2.0.oiplugin"
 sha256 = "<paste the package SHA-256 here>"
 ```
 
