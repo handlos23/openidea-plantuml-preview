@@ -193,13 +193,10 @@
     preview.appendChild(img);
   }
 
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus(t("copied"), false);
-    } catch (error) {
-      setStatus(String(error && error.message ? error.message : error), true);
-    }
+  // The web view's permissions policy blocks navigator.clipboard, so copying
+  // is delegated to the plugin host through the declared `clipboard` capability.
+  function copyText(text) {
+    send("copy", { text: text });
   }
 
   function handleMessage(raw) {
@@ -212,6 +209,8 @@
       else setStatus(t("ready"), false);
     } else if (message.op === "saved") {
       setStatus(t("saved"), false);
+    } else if (message.op === "copied") {
+      setStatus(t("copied"), false);
     } else if (message.op === "rendered") {
       currentLink = message.shareUrl || "";
       showSvg(message.svg);

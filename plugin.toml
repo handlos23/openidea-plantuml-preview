@@ -1,6 +1,6 @@
 id = "handlos23.plantuml-preview"
 name = "PlantUML Preview"
-version = "0.1.0"
+version = "0.1.1"
 description = """PlantUML Preview renders PlantUML diagrams inside OpenIDEA. Write source text, press Render, and read the SVG diagram beside it without leaving the IDE.
 
 - Edit PlantUML source in a dedicated tool window
@@ -11,7 +11,8 @@ description = """PlantUML Preview renders PlantUML diagrams inside OpenIDEA. Wri
 - Send diagram source only to the PlantUML rendering service declared in the manifest"""
 authors = ["handlos23"]
 license = "MIT"
-change-notes = """0.1.0 — Initial release: source editing, SVG rendering through the declared PlantUML service, local source persistence, SVG/link copy actions, and English/Chinese interface."""
+change-notes = """0.1.1 — Copy SVG and Copy link now use the host clipboard API, fixing a permissions-policy error in restricted web views.
+0.1.0 — Initial release: source editing, SVG rendering through the declared PlantUML service, local source persistence, SVG/link copy actions, and English/Chinese interface."""
 categories = ["tools"]
 icon = "icon.svg"
 engines.openidea = "^1.4"
@@ -19,7 +20,7 @@ wasm = "dist/plugin.wasm"
 activation = ["on-view:plantuml-preview", "on-command:*"]
 
 [capabilities]
-required = ["storage", "net:www.plantuml.com"]
+required = ["storage", "net:www.plantuml.com", "clipboard"]
 
 [[contributes.views]]
 id = "plantuml-preview"

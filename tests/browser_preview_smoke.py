@@ -6,6 +6,11 @@ preview caused by HTML/CSS/bridge behaviour. This test loads the real
 a known 100x40 SVG through the ``rendered`` message and asserts that the image
 element actually decodes at that size and that the status becomes success.
 
+It also simulates the restricted permissions policy that blocks the Clipboard
+API: ``navigator.clipboard.writeText`` is replaced with a throwing stub, and
+the test asserts both copy buttons route through the bridge ``copy`` operation
+instead of touching the blocked Web API.
+
 Usage:
     python tests/browser_preview_smoke.py
 
@@ -36,9 +41,20 @@ SVG = (
 BRIDGE = """<script>
 window.openidea = {
   _handler: null,
-  postMessage: function () {},
+  _sent: [],
+  postMessage: function (raw) { this._sent.push(raw); },
   onMessage: function (fn) { this._handler = fn; }
 };
+// Reproduce the host permissions policy that rejects navigator.clipboard.
+Object.defineProperty(navigator, 'clipboard', {
+  configurable: true,
+  value: {
+    writeText: function () {
+      window.__clipboardUsed = true;
+      return Promise.reject(new Error('Clipboard API blocked by permissions policy'));
+    }
+  }
+});
 </script>"""
 
 # Injected immediately before </body>, after the page's own script has run.
@@ -82,6 +98,48 @@ DRIVER_TEMPLATE = """<script>
 })();
 </script>"""
 
+# Simulates the permissions-policy failure the reviewer reported: both copy
+# buttons must go through the bridge "copy" op, never navigator.clipboard.
+COPY_DRIVER_TEMPLATE = """<script>
+(function () {
+  var result = { ok: false, reason: 'not finished' };
+  function finish(r) {
+    result = r;
+    var out = document.createElement('div');
+    out.id = 'copy-test-result';
+    out.textContent = JSON.stringify(r);
+    document.body.appendChild(out);
+  }
+  try {
+    var svg = __SVG__;
+    window.openidea._handler(JSON.stringify({ op: 'rendered', svg: svg, shareUrl: 'https://example.test/x' }));
+    window.openidea._sent.length = 0;
+    document.getElementById('copySvg').click();
+    document.getElementById('copyLink').click();
+    var sent = window.openidea._sent.map(function (raw) { try { return JSON.parse(raw); } catch (e) { return {}; } });
+    var copyOps = sent.filter(function (m) { return m.op === 'copy'; });
+    var svgCopy = copyOps.filter(function (m) { return m.text === svg; });
+    var linkCopy = copyOps.filter(function (m) { return m.text === 'https://example.test/x'; });
+    var clipUsed = window.__clipboardUsed === true;
+    window.openidea._handler(JSON.stringify({ op: 'copied' }));
+    var status = document.getElementById('status');
+    finish({
+      ok: svgCopy.length === 1 && linkCopy.length === 1 && !clipUsed
+          && status.textContent === 'Copied to clipboard.'
+          && status.getAttribute('data-error') !== 'true',
+      copyOpCount: copyOps.length,
+      svgCopied: svgCopy.length === 1,
+      linkCopied: linkCopy.length === 1,
+      clipboardApiUsed: clipUsed,
+      status: status.textContent,
+      statusError: status.getAttribute('data-error')
+    });
+  } catch (e) {
+    finish({ ok: false, reason: 'exception', message: String(e) });
+  }
+})();
+</script>"""
+
 
 def find_chrome() -> str | None:
     candidates = [
@@ -100,14 +158,44 @@ def find_chrome() -> str | None:
     return None
 
 
-def build_harness(destination: Path) -> None:
+def build_harness(destination: Path, driver_template: str) -> None:
     page = PAGE.read_text(encoding="utf-8")
     if "<script>" not in page or "</body>" not in page:
         raise RuntimeError("unexpected page.html structure")
     page = page.replace("<script>", BRIDGE + "\n<script>", 1)
-    driver = DRIVER_TEMPLATE.replace("__SVG__", json.dumps(SVG))
+    driver = driver_template.replace("__SVG__", json.dumps(SVG))
     page = page.replace("</body>", driver + "\n</body>", 1)
     destination.write_text(page, encoding="utf-8")
+
+
+def run_browser(chrome: str, harness: Path, profile: Path) -> str:
+    cmd = [
+        chrome,
+        "--headless=new",
+        "--disable-gpu",
+        "--no-sandbox",
+        "--disable-dev-shm-usage",
+        "--no-first-run",
+        "--no-default-browser-check",
+        f"--user-data-dir={profile}",
+        "--virtual-time-budget=8000",
+        "--dump-dom",
+        harness.as_uri(),
+    ]
+    completed = subprocess.run(
+        cmd, capture_output=True, text=True, timeout=90, encoding="utf-8", errors="replace"
+    )
+    return completed.stdout or ""
+
+
+SCENARIOS = [
+    ("preview-test-result", DRIVER_TEMPLATE, "real browser decoded the 100x40 SVG preview"),
+    (
+        "copy-test-result",
+        COPY_DRIVER_TEMPLATE,
+        "copy buttons use the host bridge, not the blocked Clipboard API",
+    ),
+]
 
 
 def main() -> int:
@@ -119,51 +207,34 @@ def main() -> int:
         print("FAIL: no Chrome/Edge binary found")
         return 1
 
+    failed = False
     with tempfile.TemporaryDirectory(prefix="puml-browser-test-") as tmp:
-        harness = Path(tmp) / "harness.html"
-        build_harness(harness)
-        profile = Path(tmp) / "profile"
-        cmd = [
-            chrome,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            "--no-first-run",
-            "--no-default-browser-check",
-            f"--user-data-dir={profile}",
-            "--virtual-time-budget=8000",
-            "--dump-dom",
-            harness.as_uri(),
-        ]
-        try:
-            completed = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=90, encoding="utf-8", errors="replace"
-            )
-        except subprocess.TimeoutExpired:
-            print("FAIL: headless browser timed out")
-            return 1
+        for index, (marker, driver, label) in enumerate(SCENARIOS):
+            harness = Path(tmp) / f"harness-{index}.html"
+            build_harness(harness, driver)
+            try:
+                dom = run_browser(chrome, harness, Path(tmp) / f"profile-{index}")
+            except subprocess.TimeoutExpired:
+                print(f"FAIL: headless browser timed out ({marker})")
+                return 1
 
-        dom = completed.stdout or ""
-        match = re.search(
-            r'<div id="preview-test-result">(.*?)</div>', dom, flags=re.S
-        )
-        if not match:
-            print("FAIL: test result marker not found; browser stderr:")
-            print((completed.stderr or "")[-1500:])
-            return 1
-        try:
-            result = json.loads(html.unescape(match.group(1)))
-        except json.JSONDecodeError as exc:
-            print(f"FAIL: cannot parse result: {exc}")
-            return 1
+            match = re.search(rf'<div id="{marker}">(.*?)</div>', dom, flags=re.S)
+            if not match:
+                print(f"FAIL: {marker} marker not found")
+                return 1
+            try:
+                result = json.loads(html.unescape(match.group(1)))
+            except json.JSONDecodeError as exc:
+                print(f"FAIL: cannot parse {marker}: {exc}")
+                return 1
 
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        if result.get("ok"):
-            print("PASS: real browser decoded the 100x40 SVG preview")
-            return 0
-        print("FAIL: preview did not render as expected")
-        return 1
+            print(f"[{marker}] {json.dumps(result, ensure_ascii=False)}")
+            if result.get("ok"):
+                print(f"PASS: {label}")
+            else:
+                print(f"FAIL: {label}")
+                failed = True
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ PlantUML Preview 在 [OpenIDEA](https://openidea.sh/) 内渲染 PlantUML 图。�
 
 ### 从安装包安装（本地测试）
 
-1. 构建或获取 `handlos23.plantuml-preview-0.1.0.oiplugin`。
+1. 构建或获取 `handlos23.plantuml-preview-0.1.1.oiplugin`。
 2. 打开 **Settings › Plugins**。
 3. 点击齿轮菜单，选择 **Install Plugin from Package File…**。
 4. 选择安装包并审核权限。
@@ -61,8 +61,9 @@ PlantUML Preview 仅申请以下权限：
 | --- | --- |
 | `storage` | 将源码保存在本地插件存储中，重启 IDE 后仍可恢复。 |
 | `net:www.plantuml.com` | 将十六进制编码的源码通过 HTTPS 发送到公共 PlantUML 渲染服务，并读取返回的 SVG。 |
+| `clipboard` | 「复制 SVG」「复制链接」通过宿主剪贴板接口写入。Web 视图的 permissions policy 会拦截 `navigator.clipboard`，因此页面把复制交给宿主完成。 |
 
-插件**不**申请项目文件、编辑器、剪贴板、进程执行、数据库或版本控制权限，不读取项目文件或编辑器内容，也不执行本地命令。
+插件**不**申请项目文件、编辑器、进程执行、数据库或版本控制权限，不读取项目文件或编辑器内容，也不执行本地命令。
 
 **数据披露说明**：你选择渲染的 PlantUML 源码会被发送到第三方公共服务 `www.plantuml.com`。请勿渲染包含密钥、凭据或不允许发送到该服务的内部数据。插件只记录操作名称；源码不会写入日志，也不会在错误消息中回显。
 

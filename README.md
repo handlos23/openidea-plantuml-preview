@@ -24,7 +24,7 @@ English is the primary documentation language; Simplified Chinese is available i
 
 ### From a local package for testing
 
-1. Build or obtain `handlos23.plantuml-preview-0.1.0.oiplugin`.
+1. Build or obtain `handlos23.plantuml-preview-0.1.1.oiplugin`.
 2. Open **Settings › Plugins**.
 3. Open the gear menu and choose **Install Plugin from Package File…**.
 4. Select the `.oiplugin` file and review the permissions.
@@ -55,14 +55,15 @@ After rebuilding, use **Reload from Disk** on the plugin's detail page in **Sett
 
 ## Permissions and data use
 
-PlantUML Preview requests exactly two capabilities:
+PlantUML Preview requests exactly three capabilities:
 
 | Capability | Why it is needed |
 | --- | --- |
 | `storage` | Saves the source text in local plugin storage so it survives IDE restarts. |
 | `net:www.plantuml.com` | Sends the hex-encoded source over HTTPS to the public PlantUML rendering service and reads back the SVG. |
+| `clipboard` | Copy SVG / Copy link write through the host clipboard API. The web view's permissions policy blocks `navigator.clipboard`, so the page delegates copying to the host. |
 
-The plugin does **not** request project-file, editor, clipboard, process-execution, database or VCS access. It does not read your project files or editor content, and it does not run local commands.
+The plugin does **not** request project-file, editor, process-execution, database or VCS access. It does not read your project files or editor content, and it does not run local commands.
 
 **Data disclosure:** the PlantUML source you choose to render is sent to `www.plantuml.com`, a third-party public rendering service. Do not render diagrams containing secrets, credentials or internal data you are not allowed to send to that service. The plugin logs operation names only; source text is never written to logs or echoed back in error messages.
 

@@ -163,6 +163,22 @@ impl PlantUmlPreview {
                 save_source(source)?;
                 post(&json!({ "op": "rendered", "svg": svg, "shareUrl": share_url(source) }))
             }
+            "copy" => {
+                let text = value.get("text").and_then(Value::as_str).unwrap_or("");
+                if text.is_empty() {
+                    return Err(Error::Invalid("没有可复制的内容 / Nothing to copy".into()));
+                }
+                if text.len() > MAX_SVG_BYTES {
+                    return Err(Error::Failed(format!(
+                        "内容超过 {MAX_SVG_BYTES} 字节限制 / Content exceeds {MAX_SVG_BYTES} bytes"
+                    )));
+                }
+                // Go through the host instead of navigator.clipboard: the web
+                // view's permissions policy blocks the Clipboard API, while the
+                // host API works under the declared `clipboard` capability.
+                host::copy_to_clipboard(text)?;
+                post(&json!({ "op": "copied" }))
+            }
             _ => Err(Error::Invalid(format!(
                 "未知操作 / Unknown operation: {op}"
             ))),
@@ -374,6 +390,44 @@ mod tests {
         let reply: Value = serde_json::from_str(&host.view_messages().pop().unwrap().1).unwrap();
         assert_eq!(reply["op"], "state");
         assert_eq!(reply["source"], "@startuml\nAlice -> Bob\n@enduml");
+    }
+
+    #[test]
+    fn copy_routes_through_host_clipboard() {
+        let host = MockHost::install().with_capabilities(&["clipboard"]);
+        let mut plugin = PlantUmlPreview;
+        let message = json!({ "op": "copy", "text": svg_sample() });
+        plugin
+            .handle(
+                VIEW,
+                ViewEvent::Message(message.to_string()),
+                &host.invocation(),
+            )
+            .unwrap();
+        assert_eq!(host.clipboard().as_deref(), Some(svg_sample()));
+        let reply: Value = serde_json::from_str(&host.view_messages().pop().unwrap().1).unwrap();
+        assert_eq!(reply["op"], "copied");
+    }
+
+    #[test]
+    fn copy_rejects_oversized_content_without_echoing_it() {
+        let host = MockHost::install().with_capabilities(&["clipboard"]);
+        let mut plugin = PlantUmlPreview;
+        let secret = "secret-marker";
+        let huge = format!("{}{}", secret, "x".repeat(MAX_SVG_BYTES));
+        let message = json!({ "op": "copy", "text": huge });
+        plugin
+            .handle(
+                VIEW,
+                ViewEvent::Message(message.to_string()),
+                &host.invocation(),
+            )
+            .unwrap();
+        assert!(host.clipboard().is_none());
+        let raw = host.view_messages().pop().unwrap().1;
+        assert!(!raw.contains(secret));
+        let reply: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(reply["op"], "error");
     }
 
     #[test]
